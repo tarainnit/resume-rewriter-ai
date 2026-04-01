@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ResumeAI — Bullet & Summary Rewriter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ═══════════════════════════════════════════════
+   ROOT & RESET
+═══════════════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --void:        #060810;
+  --deep:        #0B0F1E;
+  --panel:       #111827;
+  --card:        #161D2F;
+  --border:      #1E2A42;
+  --border-hi:   #2E3F5C;
+  --emerald:     #10B981;
+  --emerald-lo:  rgba(16,185,129,0.08);
+  --emerald-mid: rgba(16,185,129,0.18);
+  --cyan:        #06B6D4;
+  --blue:        #3B82F6;
+  --amber:       #F59E0B;
+  --rose:        #F43F5E;
+  --text-1:      #F1F5FF;
+  --text-2:      #8B9FBB;
+  --text-3:      #3D4F6A;
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-body:    'Outfit', sans-serif;
+  --font-mono:    'JetBrains Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--void);
+  color: var(--text-1);
+  overflow-x: hidden;
+  cursor: none;
+}
+
+/* ═══════════════════════════════════════════════
+   CUSTOM CURSOR
+═══════════════════════════════════════════════ */
+#cursor-dot {
+  width: 8px; height: 8px;
+  background: var(--emerald);
+  border-radius: 50%;
+  position: fixed; top:0; left:0;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%,-50%);
+  transition: transform 0.1s, background 0.2s;
+  box-shadow: 0 0 14px var(--emerald);
+}
+#cursor-ring {
+  width: 36px; height: 36px;
+  border: 1.5px solid rgba(16,185,129,0.5);
+  border-radius: 50%;
+  position: fixed; top:0; left:0;
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%,-50%);
+  transition: transform 0.18s ease, width 0.2s, height 0.2s, border-color 0.2s;
+}
+
+/* ═══════════════════════════════════════════════
+   STARFIELD CANVAS
+═══════════════════════════════════════════════ */
+#starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════
+   GRID OVERLAY
+═══════════════════════════════════════════════ */
+.grid-overlay {
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(16,185,129,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16,185,129,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════
+   NAV
+═══════════════════════════════════════════════ */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.2rem 3rem;
+  background: rgba(6,8,16,0.7);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  color: var(--text-1);
+}
+.nav-logo span { color: var(--emerald); }
+.nav-links {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+}
+.nav-links a {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-2);
+  text-decoration: none;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--emerald); }
+.nav-cta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.5rem 1.3rem;
+  background: var(--emerald);
+  color: var(--void);
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 500;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.nav-cta:hover {
+  box-shadow: 0 0 24px rgba(16,185,129,0.5);
+  transform: translateY(-1px);
+}
+
+/* ═══════════════════════════════════════════════
+   WRAPPER
+═══════════════════════════════════════════════ */
+.wrapper { position: relative; z-index: 1; }
+
+/* ═══════════════════════════════════════════════
+   HERO
+═══════════════════════════════════════════════ */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 2rem;
+  position: relative;
+  perspective: 1000px;
+}
+
+/* Glowing orbs */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  animation: orb-drift 12s ease-in-out infinite alternate;
+}
+.orb-1 {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(16,185,129,0.14), transparent 70%);
+  top: -80px; left: -100px;
+  animation-delay: 0s;
+}
+.orb-2 {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(59,130,246,0.12), transparent 70%);
+  bottom: -60px; right: -80px;
+  animation-delay: -4s;
+}
+.orb-3 {
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(6,182,212,0.10), transparent 70%);
+  top: 40%; left: 55%;
+  animation-delay: -8s;
+}
+@keyframes orb-drift {
+  from { transform: translate(0,0) scale(1); }
+  to   { transform: translate(40px,30px) scale(1.08); }
+}
+
+/* 3D floating card behind heading */
+.hero-3d-stage {
+  transform-style: preserve-3d;
+  animation: hero-float 6s ease-in-out infinite;
+}
+@keyframes hero-float {
+  0%,100% { transform: rotateX(2deg) rotateY(-2deg) translateY(0); }
+  50%      { transform: rotateX(-1deg) rotateY(2deg) translateY(-12px); }
+}
+
+.hero-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  color: var(--emerald);
+  text-transform: uppercase;
+  margin-bottom: 1.2rem;
+  opacity: 0;
+  animation: fade-up 0.8s 0.2s forwards;
+}
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 9vw, 8rem);
+  line-height: 0.92;
+  letter-spacing: 0.04em;
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  animation: fade-up 0.8s 0.4s forwards;
+}
+.hero-title .line-em {
+  display: block;
+  -webkit-text-stroke: 1px var(--emerald);
+  color: transparent;
+}
+.hero-title .line-solid { display: block; color: var(--text-1); }
+
+.hero-desc {
+  max-width: 600px;
+  font-size: 1.05rem;
+  font-weight: 300;
+  line-height: 1.8;
+  color: var(--text-2);
+  margin-bottom: 2.5rem;
+  opacity: 0;
+  animation: fade-up 0.8s 0.6s forwards;
+}
+
+.hero-badges {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 2.5rem;
+  opacity: 0;
+  animation: fade-up 0.8s 0.8s forwards;
+}
+.badge {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  padding: 0.35rem 0.9rem;
+  border-radius: 99px;
+  border: 1px solid;
+}
+.badge-green  { border-color: var(--emerald); color: var(--emerald); background: var(--emerald-lo); }
+.badge-blue   { border-color: var(--blue);    color: var(--blue);    background: rgba(59,130,246,0.08); }
+.badge-amber  { border-color: var(--amber);   color: var(--amber);   background: rgba(245,158,11,0.08); }
+.badge-cyan   { border-color: var(--cyan);    color: var(--cyan);    background: rgba(6,182,212,0.08); }
+
+.hero-btns {
+  display: flex;
+  gap: 1rem;
+  opacity: 0;
+  animation: fade-up 0.8s 1s forwards;
+}
+.btn-primary {
+  padding: 0.85rem 2rem;
+  background: var(--emerald);
+  color: var(--void);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: box-shadow 0.25s, transform 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary::before {
+  content:'';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  border-radius: 8px;
+}
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(16,185,129,0.45);
+}
+.btn-ghost {
+  padding: 0.85rem 2rem;
+  border: 1px solid var(--border-hi);
+  color: var(--text-2);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: border-color 0.2s, color 0.2s;
+}
+.btn-ghost:hover { border-color: var(--emerald); color: var(--emerald); }
+
+/* Scroll hint */
+.scroll-hint {
+  position: absolute;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  opacity: 0;
+  animation: fade-up 0.8s 1.4s forwards;
+}
+.scroll-hint span {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.scroll-line {
+  width: 1px;
+  height: 50px;
+  background: linear-gradient(to bottom, var(--emerald), transparent);
+  animation: scroll-pulse 2s ease-in-out infinite;
+}
+@keyframes scroll-pulse {
+  0%,100% { opacity: 0.3; height: 40px; }
+  50%      { opacity: 1;   height: 60px; }
+}
+
+@keyframes fade-up {
+  from { opacity:0; transform: translateY(24px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════════
+   SECTION UTILITY
+═══════════════════════════════════════════════ */
+section { padding: 6rem 2rem; max-width: 1200px; margin: 0 auto; }
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--emerald);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 0.8rem;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 4vw, 3.5rem);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  margin-bottom: 1rem;
+}
+.section-sub {
+  font-size: 1rem;
+  font-weight: 300;
+  color: var(--text-2);
+  line-height: 1.8;
+  max-width: 560px;
+}
+
+/* ═══════════════════════════════════════════════
+   ABOUT / PROBLEM
+═══════════════════════════════════════════════ */
+#about {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5rem;
+  align-items: center;
+}
+.about-visual {
+  position: relative;
+  perspective: 800px;
+}
+.resume-card-3d {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.8rem;
+  transform-style: preserve-3d;
+  transform: rotateY(-8deg) rotateX(4deg);
+  transition: transform 0.4s ease;
+  box-shadow:
+    0 30px 60px rgba(0,0,0,0.6),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.resume-card-3d:hover {
+  transform: rotateY(-2deg) rotateX(1deg) scale(1.02);
+}
+.rc-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+}
+.rc-line-bad {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  background: rgba(244,63,94,0.06);
+  border: 1px solid rgba(244,63,94,0.18);
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: #f87171;
+  line-height: 1.5;
+}
+.rc-line-good {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+  padding: 0.6rem 0.8rem;
+  background: rgba(16,185,129,0.07);
+  border: 1px solid rgba(16,185,129,0.2);
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: #6ee7b7;
+  line-height: 1.5;
+}
+.rc-icon { flex-shrink: 0; margin-top: 0.05rem; font-size: 0.9rem; }
+.rc-arrow {
+  text-align: center;
+  color: var(--emerald);
+  font-size: 1.2rem;
+  margin: 0.5rem 0;
+  animation: arrow-bounce 2s ease-in-out infinite;
+}
+@keyframes arrow-bounce {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(4px); }
+}
+/* floating chip */
+.float-chip {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 99px;
+  border: 1px solid;
+  white-space: nowrap;
+  animation: chip-float 4s ease-in-out infinite alternate;
+}
+.chip-1 {
+  top: -14px; right: -20px;
+  border-color: var(--emerald); color: var(--emerald);
+  background: var(--emerald-lo);
+  animation-delay: 0s;
+}
+.chip-2 {
+  bottom: -14px; left: -10px;
+  border-color: var(--cyan); color: var(--cyan);
+  background: rgba(6,182,212,0.08);
+  animation-delay: -2s;
+}
+@keyframes chip-float {
+  from { transform: translateY(0) rotate(-1deg); }
+  to   { transform: translateY(-8px) rotate(1deg); }
+}
+
+/* ═══════════════════════════════════════════════
+   FEATURES — 3D CARDS GRID
+═══════════════════════════════════════════════ */
+#features { text-align: center; }
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.4rem;
+  margin-top: 3.5rem;
+  perspective: 1200px;
+}
+.feat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem 1.6rem;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.3s;
+  cursor: default;
+}
+.feat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
+  border-radius: 16px;
+}
+.feat-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 2px;
+  border-radius: 0 0 16px 16px;
+  background: var(--accent-color, var(--emerald));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+.feat-card:hover {
+  transform: rotateY(-5deg) rotateX(3deg) translateZ(20px);
+  box-shadow: 12px 20px 50px rgba(0,0,0,0.5);
+  border-color: var(--border-hi);
+}
+.feat-card:hover::after { transform: scaleX(1); }
+
+.feat-icon {
+  width: 46px; height: 46px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+  margin-bottom: 1.2rem;
+  border: 1px solid;
+}
+.feat-icon-green { background: var(--emerald-lo); border-color: rgba(16,185,129,0.3); }
+.feat-icon-blue  { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.3); }
+.feat-icon-cyan  { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.3); }
+.feat-icon-amber { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+.feat-icon-rose  { background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.3); }
+.feat-icon-indigo{ background: rgba(99,102,241,0.08); border-color: rgba(99,102,241,0.3); }
+
+.feat-title {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-1);
+}
+.feat-desc {
+  font-size: 0.85rem;
+  font-weight: 300;
+  color: var(--text-2);
+  line-height: 1.7;
+}
+
+/* ═══════════════════════════════════════════════
+   PROCESS — TIMELINE
+═══════════════════════════════════════════════ */
+#process { }
+.process-header { margin-bottom: 4rem; }
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 28px; top: 0; bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--emerald), var(--blue), transparent);
+}
+.tl-item {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 2rem;
+  padding-bottom: 3rem;
+  opacity: 0;
+  transform: translateX(-20px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.tl-item.visible { opacity: 1; transform: translateX(0); }
+.tl-dot-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+.tl-num {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--border-hi);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  color: var(--emerald);
+  flex-shrink: 0;
+  position: relative;
+}
+.tl-num::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid rgba(16,185,129,0.2);
+}
+.tl-content {
+  padding-top: 0.8rem;
+}
+.tl-phase {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+.tl-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+  margin-bottom: 0.4rem;
+}
+.tl-desc {
+  font-size: 0.87rem;
+  color: var(--text-2);
+  line-height: 1.7;
+  font-weight: 300;
+}
+.tl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+.tl-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+/* ═══════════════════════════════════════════════
+   STACK — TOOLS SECTION
+═══════════════════════════════════════════════ */
+#stack { text-align: center; }
+.stack-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-top: 3rem;
+}
+.stack-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem 1rem;
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.stack-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  border-color: var(--border-hi);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+}
+.stack-emoji { font-size: 1.8rem; margin-bottom: 0.6rem; }
+.stack-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.3rem;
+}
+.stack-role {
+  font-size: 0.75rem;
+  color: var(--text-2);
+  font-weight: 300;
+}
+
+/* ═══════════════════════════════════════════════
+   METRICS BANNER
+═══════════════════════════════════════════════ */
+.metrics-banner {
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 3rem 2rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.metrics-banner::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--emerald), var(--blue), transparent);
+}
+.metric-item {}
+.metric-num {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--emerald), var(--cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  display: block;
+}
+.metric-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 0.3rem;
+}
+
+/* ═══════════════════════════════════════════════
+   CTA SECTION
+═══════════════════════════════════════════════ */
+#cta {
+  text-align: center;
+  padding: 8rem 2rem;
+  position: relative;
+}
+.cta-glow {
+  position: absolute;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(16,185,129,0.08), transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cta-card {
+  max-width: 700px;
+  margin: 0 auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 4rem 3rem;
+  position: relative;
+  overflow: hidden;
+}
+.cta-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--emerald), var(--blue), var(--cyan));
+}
+.cta-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  margin-bottom: 1rem;
+}
+.cta-desc {
+  font-size: 0.95rem;
+  color: var(--text-2);
+  font-weight: 300;
+  line-height: 1.8;
+  margin-bottom: 2rem;
+}
+.cta-input-row {
+  display: flex;
+  gap: 0.8rem;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.cta-input {
+  flex: 1;
+  padding: 0.8rem 1.1rem;
+  background: var(--panel);
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  color: var(--text-1);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.cta-input::placeholder { color: var(--text-3); }
+.cta-input:focus { border-color: var(--emerald); }
+.cta-btn {
+  padding: 0.8rem 1.5rem;
+  background: var(--emerald);
+  color: var(--void);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.cta-btn:hover {
+  box-shadow: 0 0 24px rgba(16,185,129,0.5);
+  transform: translateY(-1px);
+}
+.cta-note {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-3);
+  margin-top: 1rem;
+  letter-spacing: 0.05em;
+}
+
+/* ═══════════════════════════════════════════════
+   FOOTER
+═══════════════════════════════════════════════ */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 2.5rem 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
+}
+.footer-logo {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  letter-spacing: 0.06em;
+}
+.footer-logo span { color: var(--emerald); }
+.footer-copy {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+}
+.footer-links {
+  display: flex;
+  gap: 1.5rem;
+  list-style: none;
+}
+.footer-links a {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-3);
+  text-decoration: none;
+  letter-spacing: 0.06em;
+  transition: color 0.2s;
+}
+.footer-links a:hover { color: var(--emerald); }
+
+/* ═══════════════════════════════════════════════
+   REVEAL ON SCROLL
+═══════════════════════════════════════════════ */
+.reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<!-- Cursor -->
+<div id="cursor-dot"></div>
+<div id="cursor-ring"></div>
+
+<!-- Background -->
+<canvas id="starfield"></canvas>
+<div class="grid-overlay"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Resume<span>AI</span></div>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#process">Process</a></li>
+    <li><a href="#stack">Stack</a></li>
+  </ul>
+  <a href="#cta" class="nav-cta">Get Started →</a>
+</nav>
+
+<!-- WRAPPER -->
+<div class="wrapper">
+
+  <!-- ══ HERO ══ -->
+  <div class="hero">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <div class="hero-3d-stage">
+      <p class="hero-eyebrow">✦ AI-Powered · No-Hallucination Policy</p>
+      <h1 class="hero-title">
+        <span class="line-em">RESUME</span>
+        <span class="line-solid">REWRITER</span>
+      </h1>
+      <p class="hero-desc">
+        Turn messy responsibility lists into sharp, impact-focused bullets
+        that recruiters actually read — without inventing a single skill or role.
+      </p>
+      <div class="hero-badges">
+        <span class="badge badge-green">🔒 Zero Hallucination</span>
+        <span class="badge badge-blue">⚡ LLM-Powered</span>
+        <span class="badge badge-amber">📊 Skill Match Scoring</span>
+        <span class="badge badge-cyan">🎯 Role-Targeted</span>
+      </div>
+      <div class="hero-btns">
+        <a href="#process" class="btn-primary">Explore the Build →</a>
+        <a href="#features" class="btn-ghost">See Features</a>
+      </div>
+    </div>
+
+    <div class="scroll-hint">
+      <span>Scroll</span>
+      <div class="scroll-line"></div>
+    </div>
+  </div>
+
+  <!-- ══ ABOUT ══ -->
+  <section id="about">
+    <div class="about-text reveal">
+      <p class="section-label">✦ The Problem</p>
+      <h2 class="section-title">Recruiters Scan.<br>Bullets Must Land.</h2>
+      <p class="section-sub" style="margin-bottom:1.5rem">
+        Job seekers struggle to transform vague responsibilities into
+        quantified, keyword-rich bullets that match a target JD.
+        Generative AI can help — but only if it stays strictly truthful
+        to the original experience.
+      </p>
+      <div class="hero-badges" style="justify-content:flex-start">
+        <span class="badge badge-green">Best For: LLM Learners</span>
+        <span class="badge badge-blue">Build Time: 2–3 Weeks</span>
+      </div>
+    </div>
+
+    <div class="about-visual reveal">
+      <div class="resume-card-3d">
+        <div class="rc-tag">// BEFORE → AFTER</div>
+
+        <div class="rc-line-bad">
+          <span class="rc-icon">✗</span>
+          worked on backend stuff and helped fix slow queries
+        </div>
+        <div class="rc-arrow">↓</div>
+        <div class="rc-line-good">
+          <span class="rc-icon">✓</span>
+          Optimized SQL queries and introduced Redis caching, cutting p95 latency from 800ms → 120ms
+        </div>
+
+        <div style="height:0.8rem"></div>
+
+        <div class="rc-line-bad">
+          <span class="rc-icon">✗</span>
+          did some python scripts for data processing
+        </div>
+        <div class="rc-arrow">↓</div>
+        <div class="rc-line-good">
+          <span class="rc-icon">✓</span>
+          Engineered a distributed ETL pipeline in Python, processing 2M+ records daily with 99.9% uptime
+        </div>
+      </div>
+      <div class="float-chip chip-1">✓ Hallucination Check: PASSED</div>
+      <div class="float-chip chip-2">⚡ 87% Skill Match</div>
+    </div>
+  </section>
+
+  <!-- ══ METRICS ══ -->
+  <div class="metrics-banner reveal">
+    <div class="metric-item">
+      <span class="metric-num">0</span>
+      <div class="metric-label">Hallucinations Allowed</div>
+    </div>
+    <div class="metric-item">
+      <span class="metric-num">7</span>
+      <div class="metric-label">Step Build Process</div>
+    </div>
+    <div class="metric-item">
+      <span class="metric-num">4</span>
+      <div class="metric-label">Tone Modes</div>
+    </div>
+    <div class="metric-item">
+      <span class="metric-num">∞</span>
+      <div class="metric-label">Roles Supported</div>
+    </div>
+  </div>
+
+  <!-- ══ FEATURES ══ -->
+  <section id="features">
+    <div class="reveal">
+      <p class="section-label">✦ Core Features</p>
+      <h2 class="section-title">Everything You'll Build</h2>
+      <p class="section-sub" style="margin:0 auto">
+        A full-stack project that teaches prompt engineering, structured outputs,
+        refusal rules, and UX design for text rewriting tools.
+      </p>
+    </div>
+
+    <div class="features-grid">
+      <div class="feat-card reveal" style="--accent-color: var(--emerald)">
+        <div class="feat-icon feat-icon-green">🔒</div>
+        <div class="feat-title">No-Hallucination Engine</div>
+        <div class="feat-desc">System prompts that strictly forbid the model from inventing skills, roles, or metrics not present in the original text.</div>
+      </div>
+      <div class="feat-card reveal" style="--accent-color: var(--blue)">
+        <div class="feat-icon feat-icon-blue">🎯</div>
+        <div class="feat-title">Role-Targeted Rewriting</div>
+        <div class="feat-desc">Input a target job title; the tool adjusts keyword density, verb choices, and framing to match that specific role's language.</div>
+      </div>
+      <div class="feat-card reveal" style="--accent-color: var(--cyan)">
+        <div class="feat-icon feat-icon-cyan">📊</div>
+        <div class="feat-title">Skill Match Scoring</div>
+        <div class="feat-desc">Compares rewritten bullets against the target JD and returns a skill match percentage with highlighted gaps.</div>
+      </div>
+      <div class="feat-card reveal" style="--accent-color: var(--amber)">
+        <div class="feat-icon feat-icon-amber">✨</div>
+        <div class="feat-title">Structured Outputs</div>
+        <div class="feat-desc">LLM returns clean JSON with bullets array and optional summary — no parsing hacks, predictable schema every time.</div>
+      </div>
+      <div class="feat-card reveal" style="--accent-color: var(--rose)">
+        <div class="feat-icon feat-icon-rose">🛡️</div>
+        <div class="feat-title">Entity Verification</div>
+        <div class="feat-desc">Post-process step that detects any new named entities in the output not found in the original input and flags or rejects them.</div>
+      </div>
+      <div class="feat-card reveal" style="--accent-color: #6366F1">
+        <div class="feat-icon feat-icon-indigo">🖥️</div>
+        <div class="feat-title">Side-by-Side UI</div>
+        <div class="feat-desc">Clean web interface shows original and rewritten text simultaneously with tone controls and verification mode toggles.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ PROCESS ══ -->
+  <section id="process" style="max-width:800px">
+    <div class="process-header reveal">
+      <p class="section-label">✦ Step-by-Step</p>
+      <h2 class="section-title">The Build Process</h2>
+      <p class="section-sub">Seven phases from zero to a production-grade, responsible AI rewriting tool.</p>
+    </div>
+
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">1</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 01 · Data</div>
+          <div class="tl-title">Collect Anonymised Resumes</div>
+          <div class="tl-desc">Gather a diverse set of anonymised resume bullets across different roles and seniority levels to use as test inputs and prompt calibration data.</div>
+          <div class="tl-tags"><span class="tl-tag">UCI Dataset</span><span class="tl-tag">Data Collection</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">2</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 02 · Prompt Engineering</div>
+          <div class="tl-title">Write Refusal-First System Prompts</div>
+          <div class="tl-desc">Design system prompts that explicitly forbid hallucination — the model must refuse to add any skill, title, or metric not in the input text.</div>
+          <div class="tl-tags"><span class="tl-tag">Prompt Design</span><span class="tl-tag">Refusal Rules</span><span class="tl-tag">Safety</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">3</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 03 · Input Design</div>
+          <div class="tl-title">Build Role-Aware Input Prompts</div>
+          <div class="tl-desc">Structure each user prompt to include the raw bullet, the target job role, and the desired tone — giving the model everything it needs without ambiguity.</div>
+          <div class="tl-tags"><span class="tl-tag">Prompt Templates</span><span class="tl-tag">Role Targeting</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">4</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 04 · Core Logic</div>
+          <div class="tl-title">Implement Structured Rewriting Logic</div>
+          <div class="tl-desc">Wire the LLM API to output structured JSON with a bullets array and optional summary. Handle retries, token limits, and error states gracefully.</div>
+          <div class="tl-tags"><span class="tl-tag">Python</span><span class="tl-tag">JSON Output</span><span class="tl-tag">LLM API</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">5</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 05 · Verification</div>
+          <div class="tl-title">Add Entity Hallucination Checks</div>
+          <div class="tl-desc">Post-process outputs with NER or token-overlap logic to detect new entities. Flag or auto-reject any output that introduces unverified claims.</div>
+          <div class="tl-tags"><span class="tl-tag">NER</span><span class="tl-tag">Validation</span><span class="tl-tag">Safety Layer</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">6</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 06 · UI</div>
+          <div class="tl-title">Build the Side-by-Side Web Interface</div>
+          <div class="tl-desc">Create a clean Streamlit or web UI showing original and rewritten text side by side, with skill highlighting, tone selection, and success metrics.</div>
+          <div class="tl-tags"><span class="tl-tag">Streamlit</span><span class="tl-tag">HTML/CSS</span><span class="tl-tag">UX</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot-wrap"><div class="tl-num">7</div></div>
+        <div class="tl-content">
+          <div class="tl-phase">Phase 07 · Iteration</div>
+          <div class="tl-title">User Testing & Prompt Refinement</div>
+          <div class="tl-desc">Collect feedback from real users reviewing outputs. Iteratively refine system prompts, tone calibration, and verification thresholds based on findings.</div>
+          <div class="tl-tags"><span class="tl-tag">User Research</span><span class="tl-tag">Iteration</span><span class="tl-tag">Evaluation</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ STACK ══ -->
+  <section id="stack">
+    <div class="reveal">
+      <p class="section-label">✦ Tools Required</p>
+      <h2 class="section-title">Your Tech Stack</h2>
+      <p class="section-sub" style="margin:0 auto">Everything you need to build this end-to-end — no exotic dependencies.</p>
+    </div>
+
+    <div class="stack-grid reveal">
+      <div class="stack-card">
+        <div class="stack-emoji">🐍</div>
+        <div class="stack-name">Python</div>
+        <div class="stack-role">Core language & logic</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">🤖</div>
+        <div class="stack-name">LLM API</div>
+        <div class="stack-role">Anthropic / OpenAI</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">📐</div>
+        <div class="stack-name">Prompt Templates</div>
+        <div class="stack-role">System & user prompts</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">🖥️</div>
+        <div class="stack-name">Streamlit / HTML</div>
+        <div class="stack-role">Web UI layer</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">🏷️</div>
+        <div class="stack-name">spaCy / NER</div>
+        <div class="stack-role">Entity verification</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">📊</div>
+        <div class="stack-name">UCI Dataset</div>
+        <div class="stack-role">Test data source</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">🔧</div>
+        <div class="stack-name">JSON Schema</div>
+        <div class="stack-role">Structured outputs</div>
+      </div>
+      <div class="stack-card">
+        <div class="stack-emoji">🧪</div>
+        <div class="stack-name">Evaluation Suite</div>
+        <div class="stack-role">Prompt iteration</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ CTA ══ -->
+  <div id="cta">
+    <div class="cta-glow"></div>
+    <div class="cta-card reveal">
+      <p class="section-label" style="margin-bottom:1rem">✦ Start Building</p>
+      <h2 class="cta-title">Ready to Ship<br>This?</h2>
+      <p class="cta-desc">
+        Drop your email and we'll send you the starter prompt templates,
+        project boilerplate, and the UCI dataset link — everything to hit
+        the ground running in week one.
+      </p>
+      <div class="cta-input-row">
+         <textarea id="text" class="cta-input" placeholder="Paste your resume bullet here..." style="height:80px;"></textarea>
+
+        <input id="role" class="cta-input" type="text" placeholder="Target role (e.g. Frontend Developer)" />
+
+        <button class="cta-btn" onclick="sendData()">Rewrite Resume →</button>
+        <div id="output" style="margin-top:20px; text-align:left; white-space:pre-line; font-size:14px;"></div>
+    </div>
+
+    <div id="output" style="margin-top:20px; text-align:left; white-space:pre-line;"></div>
+      <p class="cta-note">✦ No spam · Unsubscribe any time · MIT licensed starter code</p>
+    </div>
+  </div>
+
+  <!-- ══ FOOTER ══ -->
+  <footer>
+    <div class="footer-logo">Resume<span>AI</span></div>
+    <div class="footer-copy">© 2026 · Built with ♥ and zero hallucinations</div>
+    <ul class="footer-links">
+      <li><a href="#">GitHub</a></li>
+      <li><a href="#">Docs</a></li>
+      <li><a href="#">Privacy</a></li>
+    </ul>
+  </footer>
+
+</div><!-- /wrapper -->
+
+<script>
+/* ── Cursor ── */
+const dot  = document.getElementById('cursor-dot');
+const ring = document.getElementById('cursor-ring');
+let mx=0, my=0, rx=0, ry=0;
+document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+function animCursor() {
+  rx += (mx-rx)*0.14; ry += (my-ry)*0.14;
+  dot.style.left  = mx+'px'; dot.style.top  = my+'px';
+  ring.style.left = rx+'px'; ring.style.top = ry+'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+document.querySelectorAll('a,button,.feat-card,.stack-card').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    ring.style.width='56px'; ring.style.height='56px';
+    ring.style.borderColor='rgba(16,185,129,0.8)';
+    dot.style.transform='translate(-50%,-50%) scale(1.8)';
+  });
+  el.addEventListener('mouseleave', () => {
+    ring.style.width='36px'; ring.style.height='36px';
+    ring.style.borderColor='rgba(16,185,129,0.5)';
+    dot.style.transform='translate(-50%,-50%) scale(1)';
+  });
+});
+
+/* ── Starfield ── */
+const canvas = document.getElementById('starfield');
+const ctx = canvas.getContext('2d');
+let W, H, stars=[];
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+for(let i=0;i<200;i++) {
+  stars.push({
+    x: Math.random()*window.innerWidth,
+    y: Math.random()*window.innerHeight,
+    r: Math.random()*1.2+0.2,
+    o: Math.random()*0.7+0.1,
+    s: Math.random()*0.3+0.05,
+  });
+}
+function drawStars() {
+  ctx.clearRect(0,0,W,H);
+  stars.forEach(s => {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(180,210,255,${s.o})`;
+    ctx.fill();
+    s.y -= s.s;
+    if(s.y < -2) { s.y = H+2; s.x = Math.random()*W; }
+  });
+  requestAnimationFrame(drawStars);
+}
+drawStars();
+
+/* ── Scroll reveal ── */
+const reveals = document.querySelectorAll('.reveal, .tl-item');
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach((e,i) => {
+    if(e.isIntersecting) {
+      setTimeout(() => e.target.classList.add('visible'), i*60);
+      obs.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.12 });
+reveals.forEach(el => obs.observe(el));
+
+/* ── 3D tilt on feature cards ── */
+document.querySelectorAll('.feat-card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width  - 0.5) * 14;
+    const y = ((e.clientY - r.top)  / r.height - 0.5) * -14;
+    card.style.transform = `rotateY(${x}deg) rotateX(${y}deg) translateZ(20px)`;
+  });
+  card.addEventListener('mouseleave', () => {
+    card.style.transform = '';
+  });
+});
+
+/* ── Counter animation ── */
+function animCount(el, target, suffix='') {
+  let start=0, dur=1800, t0=null;
+  function step(ts) {
+    if(!t0) t0=ts;
+    const p = Math.min((ts-t0)/dur, 1);
+    const ease = 1-Math.pow(1-p,3);
+    el.textContent = (typeof target==='string') ? target : Math.round(ease*target)+suffix;
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+const metricObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if(e.isIntersecting) {
+      const nums = e.target.querySelectorAll('.metric-num');
+      nums.forEach(n => {
+        const txt = n.textContent.trim();
+        if(txt==='∞') return;
+        animCount(n, parseInt(txt));
+      });
+      metricObs.unobserve(e.target);
+    }
+  });
+}, {threshold:0.5});
+document.querySelectorAll('.metrics-banner').forEach(b => metricObs.observe(b));
+async function sendData() {
+  const text = document.getElementById("text").value;
+  const role = document.getElementById("role").value;
+
+  if (!text || !role) {
+    alert("Enter both text and role");
+    return;
+  }
+
+  try {
+    const response = await fetch("http://localhost:8080/api/v1/resume/rewrite", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        originalText: text,
+        targetRole: role,
+        generateSummary: true
+      })
+    });
+
+    const data = await response.json();
+
+    let outputText = "✨ Rewritten Bullets:\n\n";
+    outputText += data.rewrittenBullets.join("\n");
+
+    if (data.summary) {
+      outputText += "\n\n🧠 Summary:\n" + data.summary;
+    }
+
+    document.getElementById("output").innerText = outputText;
+
+  } catch (err) {
+    console.error(err);
+    alert("Something went wrong connecting to backend");
+  }
+}
+</script>
+</body>
+</html>
